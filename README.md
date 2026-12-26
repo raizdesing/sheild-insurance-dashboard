@@ -1,6 +1,6 @@
 # Shield Mutual Insurance — AWS dashboard
 
-Five-tab browser interface for the Account 0 Spring Cloud API Gateway. It is a private development console, not an internet-ready customer portal. The cloud version replaces the Python proxy with Nginx. UI listens only on EC2 loopback port 8090, and Nginx forwards allowed business prefixes and gateway health to fixed host address 127.0.0.1:8080. No gateway IP or credentials are stored in GitHub or browser settings.
+Five-tab browser interface for the Account 0 Spring Cloud API Gateway. It is a private development console, not an internet-ready customer portal. The cloud version replaces the Python proxy with Nginx. UI listens only on EC2 loopback port 8090, and Nginx forwards allowed business prefixes and gateway health to fixed host address 127.0.0.1:8080. No gateway IP or credentials are stored in source code or browser settings. CI publishing uses GitHub Actions secrets.
 
 ## Architecture
 
@@ -24,19 +24,20 @@ aws ecr create-repository --region "$REGION" --repository-name sheild-insurance-
 ```
 The workflow pushes an image tagged with the exact Git commit SHA; an immutable tag cannot be overwritten. Re-run a completed publish only for a new commit, or use the already published image.
 
-### 2. Configure GitHub Actions IAM (OIDC, no access keys)
+### 2. Configure GitHub Actions IAM (long-lived IAM user access keys)
 
-In Account 0 IAM, create/reuse an OpenID Connect identity provider with provider URL https://token.actions.githubusercontent.com and audience sts.amazonaws.com. Create a role `ShieldDashboardGitHubEcrPushRole` with the custom trust policy in iam/github-oidc-trust.json (replace ACCOUNT0_ID with your 12-digit Account 0 ID). Trust is limited to main of this repository, allowing the legacy and immutable GitHub subject formats. Verify that the subject used by your repo matches one of these exact values.
-
-Create an IAM customer-managed permissions policy using iam/ecr-push.json; replace ACCOUNT0_ID and the region if necessary. Attach to that role only. No administrator permission required. Copy the role ARN. Protect main and restrict collaborators because trusted main workflows can publish to ECR.
+In Account 0 IAM, create a customer-managed permissions policy from iam/ecr-push.json; replace ACCOUNT0_ID and the region if necessary. Name the policy `ShieldDashboardECRPushPolicy`. Create a dedicated IAM user `ShieldDashboardGitHubPublisher` without console access, and attach this policy only. Do not grant administrator access or use root access keys. Create an access key on the user's Security credentials tab for a third-party service. Keep the secret private and copy it directly into the repository's GitHub Actions secret settings. Rotate or revoke the keys when no longer needed. Protect main and restrict collaborators because workflows can publish to ECR. The optional OIDC trust template is retained for a future migration and is not used by the current workflow.
 
 ### 3. Configure GitHub and run CI
 
+Repository → Settings → Secrets and variables → Actions → Secrets → New repository secret:
+- AWS_ACCESS_KEY_ID = the dedicated IAM user's access key ID
+- AWS_SECRET_ACCESS_KEY = the dedicated IAM user's secret access key
+
 Repository → Settings → Secrets and variables → Actions → Variables → New repository variable:
 - AWS_REGION = ap-southeast-2 (or actual region)
-- AWS_ROLE_ARN = arn:aws:iam::ACCOUNT0_ID:role/ShieldDashboardGitHubEcrPushRole
 
-Actions → Shield Dashboard CI and ECR → Run workflow (main). The initial main push builds/tests/scans, but skips ECR publishing until variables are set. No AWS long-lived access keys needed. Verify successful tests, container scan and publish, then copy the full image URI shown in the workflow job summary or from AWS ECR → Images. A HIGH/CRITICAL fixable vulnerability blocks publication and must be resolved; don't disable the scan. SonarCloud is not configured for this frontend workflow.
+Set secrets before setting the region variable. Never paste access keys into the repository source, workflow YAML, chat, or logs. Actions → Shield Dashboard CI and ECR → Run workflow (main). The pipeline builds/tests/scans but skips ECR publishing until AWS_REGION is set; with a region but missing secrets the publish step fails safely. Verify successful tests, container scan and publish, then copy the full image URI shown in the workflow job summary or from AWS ECR → Images. A HIGH/CRITICAL fixable vulnerability blocks publication and must be resolved; don't disable the scan. SonarCloud is not configured for this frontend workflow.
 
 ### 4. Verify EC2 and permissions
 
@@ -102,6 +103,6 @@ The gateway's /api prefixes must match the services. Claim Manager deployed usin
 - Upload/registration disabled: configure service contracts and verify ID.
 - ECR denied: verify AWS account ID, region, role permissions and login.
 - Browser cannot connect: check SSH tunnel still running and local port.
-- GitHub publish skipped: set both repository variables and rerun the workflow.
+- GitHub publish skipped: set AWS_REGION, configure both repository secrets and rerun the workflow.
 
 This source has JavaScript and shell syntax checks and a GitHub CI Docker smoke test against a simulated gateway. Live AWS and full browser test remain to be performed. Only the frontend repository is affected.
