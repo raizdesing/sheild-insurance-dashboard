@@ -1,0 +1,64 @@
+name: Shield Dashboard CI and ECR
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check JavaScript
+        run: node --check app.js
+      - name: Build and test dashboard
+        run: |
+          docker build --pull -t shield-dashboard:ci .
+          bash tests/smoke.sh shield-dashboard:ci
+      - name: Scan container
+        uses: aquasecurity/trivy-action@v0.35.0
+        with:
+          image-ref: shield-dashboard:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+      - name: Export tested image
+        run: docker save shield-dashboard:ci -o dashboard-image.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-dashboard-image
+          path: dashboard-image.tar
+          retention-days: 1
+
+  publish:
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != '' && vars.AWS_REGION != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-dashboard-image
+      - run: docker load -i dashboard-image.tar
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Publish tested image
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          IMAGE="$REGISTRY/sheild-insurance-dashboard"
+          docker tag shield-dashboard:ci "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          echo "Image: $IMAGE:$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

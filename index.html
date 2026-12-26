@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shield | Insurance Operations</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head>
+<body>
+<header class="top"><div class="brand"><span class="mark">S</span><div>SHIELD <small>MUTUAL INSURANCE</small></div></div><div class="top-right"><span class="connection" id="connection"><i></i> Account 0 gateway</span><button class="secondary" id="settingsButton">⚙ &nbsp; Settings</button></div></header>
+<main class="shell">
+<div class="hero"><div><p class="eyebrow">INSURANCE OPERATIONS</p><h1>Service workspace</h1><p>Manage policies, claims and assessments through your AWS API Gateway.</p></div><button class="secondary" id="health">Test gateway</button></div>
+<nav id="tabs" aria-label="Microservices" role="tablist"></nav>
+<section id="workspace" tabindex="-1"></section>
+<section class="panel trace"><div class="section-heading"><div><h2>API response</h2><p id="requestMeta">No request sent yet.</p></div><span id="httpStatus" class="pill">Ready</span></div><pre id="response">Responses from your services will appear here.</pre></section>
+<footer>Shield Mutual Insurance <span>Private AWS development console · No customer records stored in browser settings</span></footer>
+</main>
+<dialog id="settings"><form id="settingsForm"><div class="section-heading"><div><p class="eyebrow">CONFIGURATION</p><h2>API contracts</h2></div><button type="button" class="icon" id="closeSettings" aria-label="Close">×</button></div>
+<p class="hint">Gateway connection is fixed by the cloud server configuration. Configure only the service API contracts here.</p>
+<div class="notice">Claim Manager routes are source-verified. Other API paths and request field names must be supplied from your teammates' controllers or Postman requests. Blank endpoints remain disabled.</div>
+<div id="apiSettings"></div><div class="actions"><button type="button" class="secondary" id="resetSettings">Reset settings</button><button class="primary" type="submit">Save settings</button></div></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body></html>
